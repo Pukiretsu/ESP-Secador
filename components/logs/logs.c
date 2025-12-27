@@ -32,7 +32,7 @@ static void logger_task(void *pvParameters)
 
     while (1) {
         if (xQueueReceive(log_queue, &msg, portMAX_DELAY)) {
-            printf("%s | %s\n",
+            printf("%s >> %s\n",
                    level_to_string(msg.level),
                    msg.message);
         }
