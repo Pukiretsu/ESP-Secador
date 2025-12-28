@@ -13,7 +13,8 @@ const TickType_t xTickFrequencyMS = (1000 / configTICK_RATE_HZ);
 void start_benchmark(void)
 {
     xStartTime = xTaskGetTickCount();
-    logger_log(LOG_DEBUG, "Benchmark Iniciado");
+    printf("\n");
+    logger_log(LOG_DEBUG, "Benchmark Iniciado\n");
 }
 
 void stop_benchmark(void)
@@ -21,8 +22,9 @@ void stop_benchmark(void)
     xEndTime = xTaskGetTickCount();
     xElapsedTimeTicks = xEndTime - xStartTime;
     uint32_t tiempo_ms = xElapsedTimeTicks * xTickFrequencyMS;
+    printf("\n");
     logger_log(LOG_DEBUG, "Benchmark Finalizado");
-    logger_log(LOG_INFO, "Tiempo de ejecucion: %u ticks (~%u ms)", 
+    logger_log(LOG_INFO, "Tiempo de ejecucion: %u ticks (~%u ms)\n", 
         (unsigned int)xElapsedTimeTicks,
         (unsigned int)tiempo_ms);
 }
