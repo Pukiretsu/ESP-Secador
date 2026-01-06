@@ -6,9 +6,17 @@
 #include "logs.h"
 
 /**
- * @brief Inicializa el bus SPI para las termocuplas
+ * @brief Inicializa el bus SPI2 (HSPI) destinado a la SD
+ *        (Inicializa el bus en los pines del HSPI)
+ */
+void hspi_bus_init(void);
+
+
+/**
+ * @brief Inicializa el bus SPI3 (VSPI) destinado a las termocuplas
  *        (Inicializa el bus en los pines del VSPI)
  */
-void spi_bus_init(void);
+void vspi_bus_init(void);
+
 
 #endif // SPI_H
