@@ -10,6 +10,7 @@
 
 #include "logs.h"
 #include "spi.h"
+#include "sd_card_manager.h"
 #include "benchmark.h"
 #include "psychrolib.h"
 #include "max6675.h"
@@ -37,16 +38,25 @@ void max6675_reader_task(max6675_dev_t *termoCouple)
     }    
 }
 
-
 void app_main(void)
 {
+    esp_err_t ret;
     int delay_secs = 10;
     logger_init();
 
     start_benchmark();
-    hspi_bus_init(); // Inicia el bus para la SD
+    vspi_bus_init(); // Inicia el bus para la SD
+    hspi_bus_init();
 
-    esp_err_t ret = nvs_flash_init();
+    ret = sd_manager_init_and_mount();
+    if (ret != ESP_OK) {
+        logger_log(LOG_ERROR, "No es posible iniciar sin SD.");
+        while(1){
+            vTaskDelay(pdMS_TO_TICKS(1000));
+        }
+    }
+
+    /* ret = nvs_flash_init();
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
       ESP_ERROR_CHECK(nvs_flash_erase());
       ret = nvs_flash_init();
@@ -57,10 +67,8 @@ void app_main(void)
 
     vTaskDelay(pdMS_TO_TICKS(2000));
 
-    start_webserver();
+    start_webserver(); */
 
-    vspi_bus_init();
-    
     if (max6675_init(SPI3_HOST, PIN_CS_MAX6675_1, &max6675K_1) != ESP_OK) {
         logger_log(LOG_ERROR, "Error fatal no se pudo inicializar el dispositivo");
         return;
@@ -77,6 +85,14 @@ void app_main(void)
     {
         max6675_reader_task(&max6675K_1);
         vTaskDelay(pdMS_TO_TICKS(delay_secs*1000));
+    }
+    
+    ret = sd_manager_unmount_and_deinit();
+    if (ret == ESP_OK) {
+        logger_log(LOG_ERROR, "Algo ocurrio con la SD");
+        while(1){
+            vTaskDelay(pdMS_TO_TICKS(1000));
+        }
     }
     
     stop_benchmark();

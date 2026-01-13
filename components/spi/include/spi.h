@@ -18,5 +18,15 @@ void hspi_bus_init(void);
  */
 void vspi_bus_init(void);
 
+/**
+ * @brief Libera el bus SPI2 (HSPI)
+ */
+void hspi_bus_init(void);
+
+
+/**
+ * @brief Inicializa el bus SPI3
+ */
+void vspi_bus_init(void);
 
 #endif // SPI_H
