@@ -1,29 +1,57 @@
+/**
+ * @file logs.h
+ * @brief Sistema de logging asíncrono para ESP32.
+ * * Permite el registro de eventos con niveles de severidad, marcas de tiempo 
+ * (Uptime o NTP) y soporte opcional para escritura en tarjeta SD.
+ */
+
 #ifndef LOGS_H
 #define LOGS_H
 
-#include <stdarg.h>
-#include "freertos/FreeRTOS.h"
-#include "freertos/queue.h"
+#include <stdbool.h>
 
+/** @brief Longitud máxima del cuerpo del mensaje. */
 #define LOGGER_MAX_MESSAGE_LENGTH 128
-#define LOGGER_QUEUE_LENGTH       10
+/** @brief Longitud máxima del tag identificador. */
+#define LOGGER_MAX_TAG_LENGTH     16
+/** @brief Cantidad de mensajes que pueden esperar en cola antes de ser descartados. */
+#define LOGGER_QUEUE_LENGTH       15
 
+/**
+ * @brief Niveles de log disponibles.
+ */
 typedef enum {
-    LOG_DEBUG,
-    LOG_INFO,
-    LOG_WARNING,
-    LOG_ERROR
+    LOG_DEBUG,   /**< Depuración técnica. */
+    LOG_INFO,    /**< Información operativa. */
+    LOG_WARNING, /**< Advertencias (no críticas). */
+    LOG_ERROR,   /**< Errores del sistema. */
+    LOG_NONE     /**< Desactiva toda salida. */
 } log_level_t;
 
 /**
- * @brief Inicializa el sistema de logging
- *        (crea cola y tarea)
+ * @brief Inicializa la cola y la tarea de sistema de logs.
  */
 void logger_init(void);
 
 /**
- * @brief Envía un mensaje al logger
+ * @brief Define el nivel de filtro global.
+ * @param level Nivel mínimo a procesar.
  */
-void logger_log(log_level_t level, const char *format, ...);
+void logger_set_level(log_level_t level);
+
+/**
+ * @brief Configura la salida hacia la tarjeta SD.
+ * @param enable True para activar la escritura en SD.
+ * @param path Ruta del archivo de destino (ej: "/sdcard/sys.log").
+ */
+void logger_set_sd_enabled(bool enable, const char* path);
+
+/**
+ * @brief Envía un mensaje al sistema de logs.
+ * @param level Nivel de severidad.
+ * @param tag Etiqueta del módulo.
+ * @param format Formato tipo printf.
+ */
+void logger_log(log_level_t level, const char *tag, const char *format, ...);
 
 #endif // LOGS_H
