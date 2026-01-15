@@ -1,50 +1,57 @@
+/**
+ * @file sd_card_manager.h
+ * @brief API para la gestión de archivos en tarjeta SD mediante FatFS y SPI.
+ * * Este módulo abstrae la inicialización de la tarjeta SD y las operaciones
+ * comunes de lectura/escritura de archivos.
+ * * @author Angel Gonzalez (Pukiretsu)
+ * @date 2026
+ */
+
 #ifndef SD_CARD_MANAGER_H
 #define SD_CARD_MANAGER_H
 
 #include "esp_err.h"
 #include <stdbool.h>
+#include <stddef.h>
 
 /**
- * @brief Inicializa el bus SPI dedicado y monta el sistema de archivos FatFS en la tarjeta SD.
- *
- * @return ESP_OK si la operación es exitosa.
+ * @brief Inicializa el hardware SDMMC/SDSPI y monta el sistema de archivos FatFS.
+ * * @return 
+ * - ESP_OK: Montaje exitoso.
+ * - Otros: Fallo en la comunicación SPI o estructura de archivos dañada.
  */
 esp_err_t sd_manager_init_and_mount(void);
 
 /**
- * @brief Desmonta el sistema de archivos FatFS y libera los recursos de la tarjeta SD.
- *
- * @return ESP_OK si la operación es exitosa.
+ * @brief Desmonta el sistema de archivos y libera los recursos de la tarjeta.
+ * * @return ESP_OK si el proceso finalizó correctamente.
  */
 esp_err_t sd_manager_unmount_and_deinit(void);
 
 /**
- * @brief Escribe contenido en un archivo en la tarjeta SD. Si el archivo no existe, lo crea.
- *
- * @param path Ruta del archivo (ej: "/sdcard/log/data.txt").
- * @param content Contenido a escribir.
- * @return true si la escritura fue exitosa, false en caso contrario.
+ * @brief Sobrescribe o crea un archivo con el contenido proporcionado.
+ * * @param path Ruta absoluta del archivo (ej: "/sdcard/data.txt").
+ * @param content Cadena de caracteres a escribir.
+ * @return true si la escritura fue exitosa.
  */
 bool sd_manager_write_file(const char *path, const char *content);
 
 /**
- * @brief Lee todo el contenido de un archivo en la tarjeta SD.
- *
- * @param path Ruta del archivo.
- * @param out_buffer Puntero al buffer donde se almacenará el contenido leído. 
- * NOTA: El usuario debe liberar este buffer con free() después de usarlo.
- * @param max_len Máximo número de bytes a leer.
- * @return true si la lectura fue exitosa, false en caso contrario.
+ * @brief Añade una línea al final de un archivo existente (Append).
+ * * @param path Ruta absoluta del archivo.
+ * @param content Contenido a anexar.
+ * @return ESP_OK si tuvo éxito, o el código de error de FatFS/SPI.
  */
-bool sd_manager_read_file(const char *path, char **out_buffer, size_t max_len);
+esp_err_t sd_manager_append_file(const char *path, const char *content);
 
 /**
- * @brief Añade una línea de contenido al final de un archivo existente. Si el archivo no existe, lo crea.
- *
- * @param path Ruta del archivo.
- * @param content Contenido a añadir.
- * @return true si la operación fue exitosa, false en caso contrario.
+ * @brief Lee el contenido de un archivo y lo almacena en un buffer dinámico.
+ * * @param path Ruta absoluta del archivo.
+ * @param out_buffer Puntero donde se almacenará la dirección de la memoria asignada.
+ * @note El usuario DEBE liberar esta memoria usando free().
+ * @param max_len Cantidad máxima de bytes a leer del archivo.
+ * @return true si la lectura fue exitosa.
  */
-bool sd_manager_append_file(const char *path, const char *content);
+bool sd_manager_read_file(const char *path, char **out_buffer, size_t max_len);
 
 #endif // SD_CARD_MANAGER_H

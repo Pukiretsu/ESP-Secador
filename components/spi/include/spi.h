@@ -1,32 +1,39 @@
+/**
+ * @file spi.h
+ * @brief Gestor de buses SPI para el sistema ESP32.
+ * * Este módulo centraliza la inicialización de los buses SPI2 (HSPI) y SPI3 (VSPI).
+ * SPI2 está destinado al almacenamiento (SD Card) y SPI3 a la adquisición de datos (MAX6675).
+ * * @author Angel Gonzalez (Pukiretsu)
+ * @date 2026
+ */
+
 #ifndef SPI_H
 #define SPI_H
-#include <stdint.h>
-#include "driver/spi_master.h"
+
 #include "esp_err.h"
+#include "driver/spi_master.h"
 #include "logs.h"
 
 /**
- * @brief Inicializa el bus SPI2 (HSPI) destinado a la SD
- *        (Inicializa el bus en los pines del HSPI)
+ * @brief Inicializa el bus SPI2 (HSPI) con los pines configurados para la SD.
+ * * Configura MISO, MOSI y SCLK. Habilita DMA automáticamente.
  */
 void hspi_bus_init(void);
 
-
 /**
- * @brief Inicializa el bus SPI3 (VSPI) destinado a las termocuplas
- *        (Inicializa el bus en los pines del VSPI)
+ * @brief Inicializa el bus SPI3 (VSPI) con los pines configurados para los MAX6675.
+ * * Configura MISO, MOSI y SCLK. Habilita DMA automáticamente.
  */
 void vspi_bus_init(void);
 
 /**
- * @brief Libera el bus SPI2 (HSPI)
+ * @brief Libera los recursos asociados al bus SPI3 (VSPI).
  */
-void hspi_bus_init(void);
-
+void vspi_bus_deinit(void);
 
 /**
- * @brief Inicializa el bus SPI3
+ * @brief Libera los recursos asociados al bus SPI2 (HSPI).
  */
-void vspi_bus_init(void);
+void hspi_bus_deinit(void);
 
 #endif // SPI_H
