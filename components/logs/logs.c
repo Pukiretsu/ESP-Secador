@@ -34,11 +34,11 @@ static char sd_file_path[64] = {0};
  */
 static const char* level_to_str(log_level_t level) {
     switch (level) {
-        case LOG_DEBUG:   return "DEBUG";
-        case LOG_INFO:    return "INFO";
-        case LOG_WARNING: return "WARN";
-        case LOG_ERROR:   return "ERROR";
-        default:          return "UNKN";
+        case LOG_DEBUG:   return "D";
+        case LOG_INFO:    return "I";
+        case LOG_WARNING: return "W";
+        case LOG_ERROR:   return "E";
+        default:          return "U";
     }
 }
 
@@ -60,7 +60,7 @@ static void logger_task(void *pvParameters) {
             // Selección de formato de tiempo (NTP vs Uptime)
             if (timeinfo.tm_year > (2020 - 1900)) {
                 strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", &timeinfo);
-                snprintf(full_line, sizeof(full_line), "[%s.%03d] [%s] %s: %s\n", 
+                snprintf(full_line, sizeof(full_line), "[%s.%03lu] [%s] %s: %s\n", 
                          time_buf, ms, level_to_str(msg.level), msg.tag, msg.message);
             } else {
                 float uptime = msg.timestamp / 1000000.0;
@@ -72,8 +72,18 @@ static void logger_task(void *pvParameters) {
             printf("%s", full_line);
 
             // Salida a SD usando API externa
-            if (sd_enabled && sd_file_path[0] != '\0') {
-                sd_manager_append_file(sd_file_path, full_line);
+            if (sd_enabled && strcmp(msg.tag, "SD_CARD") != 0) {
+                esp_err_t err = sd_manager_append_file(sd_file_path, full_line);
+                
+                if (err != ESP_OK) {
+                    printf(">>> [LOGGER_ERROR] No se pudo escribir en SD. Error: %s | Tag: %s\n", 
+                           esp_err_to_name(err), msg.tag);
+                    
+                    if (err == ESP_ERR_NOT_FOUND) {
+                        sd_enabled = false;
+                        printf(">>> [LOGGER_WARNING] Tarjeta SD no detectada. Registro en SD desactivado.\n");
+                    }
+                }
             }
         }
     }
@@ -92,6 +102,31 @@ void logger_set_level(log_level_t level) {
 void logger_set_sd_enabled(bool enable, const char* path) {
     sd_enabled = enable;
     if (path) strncpy(sd_file_path, path, sizeof(sd_file_path)-1);
+}
+
+/**
+ * @brief Espera activa para el vaciado de la cola de logs.
+ * * Utiliza @c uxQueueMessagesWaiting para monitorear el estado de la cola y 
+ * @c vTaskDelay para ceder tiempo de CPU a la tarea @c logger_task. 
+ * Incluye un margen de seguridad final para garantizar que las operaciones 
+ * de entrada/salida (I/O) en el sistema de archivos hayan concluido.
+ */
+void logger_flush(void) {
+    if (log_queue == NULL) {
+        return;
+    }
+
+    // Monitoreo de la cola
+    while (uxQueueMessagesWaiting(log_queue) > 0) {
+        // Ceder el paso a la tarea consumidora (prioridad 5)
+        vTaskDelay(pdMS_TO_TICKS(10)); 
+    }
+
+    /* * Margen de seguridad: 
+     * Aunque la cola esté vacía, la última operación de escritura en FatFS 
+     * podría estar en los buffers de escritura del driver SPI.
+     */
+    vTaskDelay(pdMS_TO_TICKS(100));
 }
 
 void logger_log(log_level_t level, const char *tag, const char *format, ...) {

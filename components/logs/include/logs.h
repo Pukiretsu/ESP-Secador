@@ -47,6 +47,16 @@ void logger_set_level(log_level_t level);
 void logger_set_sd_enabled(bool enable, const char* path);
 
 /**
+ * @brief Bloquea la ejecución hasta que todos los mensajes en la cola se procesen.
+ * * Esta función es crítica antes de realizar operaciones de desmontado de hardware 
+ * (como apagar el bus SPI o desmontar la SD). Verifica cuántos mensajes quedan 
+ * en la cola y espera a que la tarea consumidora los procese.
+ * * @note Se recomienda llamar a logger_set_sd_enabled(false, NULL) justo antes 
+ * de esta función para evitar que entren nuevos mensajes durante el vaciado.
+ */
+void logger_flush(void);
+
+/**
  * @brief Envía un mensaje al sistema de logs.
  * @param level Nivel de severidad.
  * @param tag Etiqueta del módulo.
