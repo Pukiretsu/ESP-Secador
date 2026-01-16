@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 #include <string.h>
 #include <stdlib.h>
+#include <errno.h>
 
 /** @brief Punto de montaje raíz en el VFS. */
 #define MOUNT_POINT "/sdcard"
@@ -27,14 +28,47 @@ static sdmmc_card_t *s_card = NULL;
 /** @brief Configuración del host SDSPI. */
 static sdmmc_host_t s_host = SDSPI_HOST_DEFAULT();
 
+/** @brief Estado de la SD. */
+static sd_state_t g_sd_state = SD_STATE_NOT_INITIALIZED;
 
+sd_state_t sd_manager_get_state(void) {
+    return g_sd_state;
+}
+
+bool sd_manager_is_ready(void) {
+    return (g_sd_state == SD_STATE_MOUNTED);
+}
+
+esp_err_t sd_manager_reconnect(void) {
+    if (g_sd_state == SD_STATE_MOUNTED) {
+        return ESP_OK; // Ya está funcionando
+    }
+
+    logger_log(LOG_INFO, TAG, "Intentando reconexión de tarjeta SD...");
+
+    if (s_card != NULL) {
+        esp_vfs_fat_sdcard_unmount(MOUNT_POINT, s_card);
+        s_card = NULL;
+    }
+
+    esp_err_t ret = sd_manager_init_and_mount();
+
+    if (ret == ESP_OK) {
+        logger_log(LOG_INFO, TAG, "Reconexión exitosa.");
+    } else {
+        g_sd_state = SD_STATE_ERROR;
+        logger_log(LOG_ERROR, TAG, "Reconexión fallida: %s", esp_err_to_name(ret));
+    }
+
+    return ret;
+}
 
 esp_err_t sd_manager_init_and_mount(void)
 {
     logger_log(LOG_INFO, TAG, "Iniciando montaje de SD vía SDSPI...");
     
     s_host.slot = SD_SPI_HOST;
-    s_host.max_freq_khz = 400;
+    s_host.max_freq_khz = 5000;
     
     const esp_vfs_fat_sdmmc_mount_config_t mount_config = {
         .format_if_mount_failed = false,
@@ -49,11 +83,13 @@ esp_err_t sd_manager_init_and_mount(void)
     esp_err_t ret = esp_vfs_fat_sdspi_mount(MOUNT_POINT, &s_host, &slot_config, &mount_config, &s_card);
 
     if (ret != ESP_OK) {
+        g_sd_state = SD_STATE_ERROR;
         logger_log(LOG_ERROR, TAG, "Error al montar: %s", esp_err_to_name(ret));
         return ret;
     } 
     
-    logger_log(LOG_INFO, TAG, "SD montada con éxito en %s", MOUNT_POINT);
+    g_sd_state = SD_STATE_MOUNTED;
+    logger_log(LOG_DEBUG, TAG, "SD montada con éxito en %s", MOUNT_POINT);
     return ESP_OK;
 }
 
@@ -61,30 +97,35 @@ esp_err_t sd_manager_unmount_and_deinit(void)
 {
     if (s_card == NULL) {
         logger_log(LOG_WARNING, TAG, "La tarjeta no está montada.");
+        g_sd_state = SD_STATE_ERROR;
         return ESP_ERR_INVALID_STATE;
     }
     
     esp_err_t ret = esp_vfs_fat_sdcard_unmount(MOUNT_POINT, s_card);
     if (ret != ESP_OK) {
         logger_log(LOG_ERROR, TAG, "Error al desmontar FatFS.");
+        g_sd_state = SD_STATE_ERROR;
     }
     
     s_card = NULL;
+    g_sd_state = SD_STATE_UNMOUNTED;
     logger_log(LOG_INFO, TAG, "Tarjeta SD desmontada.");
     return ret;
 }
 
-bool sd_manager_write_file(const char *path, const char *content)
+esp_err_t sd_manager_write_file(const char *path, const char *content)
 {
+    if (s_card == NULL || !sd_manager_is_ready()) return ESP_ERR_INVALID_STATE;
+
     FILE *f = fopen(path, "w");
     if (f == NULL) {
         logger_log(LOG_ERROR, TAG, "No se pudo abrir %s para escritura", path);
-        return false;
+        return ESP_ERR_NOT_FOUND;
     }
     
     fprintf(f, "%s", content);
     fclose(f);
-    return true;
+    return ESP_OK;
 }
 
 /**
@@ -92,18 +133,26 @@ bool sd_manager_write_file(const char *path, const char *content)
  */
 esp_err_t sd_manager_append_file(const char *path, const char *content)
 {
-    if (s_card == NULL) return ESP_ERR_INVALID_STATE;
+    if (s_card == NULL || !sd_manager_is_ready()) return ESP_ERR_INVALID_STATE;
 
     FILE *f = fopen(path, "a");
     if (f == NULL) {
-        // Podría ser que la tarjeta se desconectó físicamente
+        if (errno == ENOENT) {
+            return ESP_ERR_NOT_FOUND;
+        }
+        g_sd_state = SD_STATE_ERROR;
         return ESP_FAIL; 
     }
     
     int res = fprintf(f, "%s", content);
     fclose(f);
 
-    return (res < 0) ? ESP_FAIL : ESP_OK;
+    if (res < 0) {
+        g_sd_state = SD_STATE_ERROR;
+        return ESP_FAIL;
+    }
+
+    return ESP_OK;
 }
 
 bool sd_manager_read_file(const char *path, char **out_buffer, size_t max_len)

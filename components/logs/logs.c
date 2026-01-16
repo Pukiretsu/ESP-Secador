@@ -72,17 +72,17 @@ static void logger_task(void *pvParameters) {
             printf("%s", full_line);
 
             // Salida a SD usando API externa
-            if (sd_enabled && strcmp(msg.tag, "SD_CARD") != 0) {
+            if (sd_enabled && sd_manager_is_ready() && strcmp(msg.tag, "SD_CARD") != 0) {
                 esp_err_t err = sd_manager_append_file(sd_file_path, full_line);
                 
                 if (err != ESP_OK) {
-                    printf(">>> [LOGGER_ERROR] No se pudo escribir en SD. Error: %s | Tag: %s\n", 
+                    printf(">>> [LOGGER_ERROR] No se pudo escribir en SD, Desactivando... Error: %s | Tag: %s\n", 
                            esp_err_to_name(err), msg.tag);
                     
                     if (err == ESP_ERR_NOT_FOUND) {
-                        sd_enabled = false;
-                        printf(">>> [LOGGER_WARNING] Tarjeta SD no detectada. Registro en SD desactivado.\n");
+                        printf(">>> [LOGGER_WARNING] Ruta no encontrada. Registro en SD desactivado.\n");
                     }
+                    sd_enabled = false;
                 }
             }
         }

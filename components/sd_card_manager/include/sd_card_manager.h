@@ -15,6 +15,34 @@
 #include <stddef.h>
 
 /**
+ * @brief Estados posibles del sistema de archivos SD.
+ */
+typedef enum {
+    SD_STATE_NOT_INITIALIZED, /**< Driver no cargado */
+    SD_STATE_MOUNTED,         /**< Funcionando correctamente */
+    SD_STATE_ERROR,           /**< Fallo de hardware o comunicación */
+    SD_STATE_UNMOUNTED        /**< Desmontado intencionalmente */
+} sd_state_t;
+
+/**
+ * @brief Obtiene el estado actual de la tarjeta SD.
+ * @return sd_state_t Estado global.
+ */
+sd_state_t sd_manager_get_state(void);
+
+/**
+ * @brief Verifica si la SD está lista para operaciones de E/S.
+ * @return true si el estado es SD_STATE_MOUNTED.
+ */
+bool sd_manager_is_ready(void);
+
+/**
+ * @brief Intenta recuperar la conexión con la tarjeta SD si está en estado de error.
+ * @return esp_err_t ESP_OK si se logró remontar, error en caso contrario.
+ */
+esp_err_t sd_manager_reconnect(void);
+
+/**
  * @brief Inicializa el hardware SDMMC/SDSPI y monta el sistema de archivos FatFS.
  * * @return 
  * - ESP_OK: Montaje exitoso.
@@ -32,9 +60,10 @@ esp_err_t sd_manager_unmount_and_deinit(void);
  * @brief Sobrescribe o crea un archivo con el contenido proporcionado.
  * * @param path Ruta absoluta del archivo (ej: "/sdcard/data.txt").
  * @param content Cadena de caracteres a escribir.
- * @return true si la escritura fue exitosa.
+ * @return ESP_OK si la escritura fue exitosa.
+ * @return ESP_NOT_FOUND si no hay permisos de escritura.
  */
-bool sd_manager_write_file(const char *path, const char *content);
+esp_err_t sd_manager_write_file(const char *path, const char *content);
 
 /**
  * @brief Añade una línea al final de un archivo existente (Append).
