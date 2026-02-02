@@ -9,6 +9,8 @@
 #define LOGS_H
 
 #include <stdbool.h>
+#include <string.h>
+#include <stdarg.h>
 
 /** @brief Longitud máxima del cuerpo del mensaje. */
 #define LOGGER_MAX_MESSAGE_LENGTH 128
@@ -64,4 +66,16 @@ void logger_flush(void);
  */
 void logger_log(log_level_t level, const char *tag, const char *format, ...);
 
+/**
+ * @brief Registra una fila en el CSV de la fecha actual.
+ * Uso: logger_csv_data("25.4; 60.2; 1013");
+ */
+void logger_csv_data(const char *format, ...);
+
+/**
+ * @brief Genera una ruta de archivo CSV basada en la fecha actual.
+ * @param buffer Buffer donde se guardará la ruta.
+ * @param size Tamaño del buffer.
+ */
+void logger_prepare_csv_file(char* buffer, size_t size);
 #endif // LOGS_H

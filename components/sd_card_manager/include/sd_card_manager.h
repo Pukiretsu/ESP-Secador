@@ -13,6 +13,7 @@
 #include "esp_err.h"
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 
 /**
  * @brief Estados posibles del sistema de archivos SD.
@@ -23,6 +24,18 @@ typedef enum {
     SD_STATE_ERROR,           /**< Fallo de hardware o comunicación */
     SD_STATE_UNMOUNTED        /**< Desmontado intencionalmente */
 } sd_state_t;
+
+/**
+ * @brief Intenta tomar el control de la SD.
+ * @param timeout_ms Tiempo máximo de espera en milisegundos.
+ * @return true si obtuvo el bloqueo, false si falló el tiempo de espera.
+ */
+bool sd_manager_lock(uint32_t timeout_ms);
+
+/**
+ * @brief Libera el control de la SD.
+ */
+void sd_manager_unlock(void);
 
 /**
  * @brief Obtiene el estado actual de la tarjeta SD.
